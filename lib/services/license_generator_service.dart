@@ -13,7 +13,10 @@ class LicenseGeneratorService {
   static const int trialDays = 10;
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
-  final RegistryService _registry = RegistryService();
+  LicenseGeneratorService({RegistryService? registry})
+      : _registry = registry ?? RegistryService();
+
+  final RegistryService _registry;
   final Ed25519 _ed25519 = Ed25519();
 
   String generatePermanentCode(String deviceId) {
