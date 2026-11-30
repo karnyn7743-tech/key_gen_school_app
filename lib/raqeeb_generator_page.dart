@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../license_history_section.dart';
-import '../services/license_generator_service.dart';
-import '../services/registry_service.dart';
+import 'license_history_section.dart';
+import 'services/license_generator_service.dart';
+import 'services/registry_service.dart';
 
 class RaqeebGeneratorPage extends StatefulWidget {
   const RaqeebGeneratorPage({super.key});
