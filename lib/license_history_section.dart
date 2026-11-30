@@ -5,15 +5,25 @@ import 'services/license_generator_service.dart';
 import 'services/registry_service.dart';
 
 class LicenseHistorySection extends StatefulWidget {
-  const LicenseHistorySection({super.key});
+  final RegistryService? registry;
+  final LicenseGeneratorService? generator;
+  final String title;
+
+  const LicenseHistorySection({
+    super.key,
+    this.registry,
+    this.generator,
+    this.title = 'سجل مفاتيح التفعيل السابقة',
+  });
 
   @override
   State<LicenseHistorySection> createState() => _LicenseHistorySectionState();
 }
 
 class _LicenseHistorySectionState extends State<LicenseHistorySection> {
-  final _registry = RegistryService();
-  final _generator = LicenseGeneratorService();
+  late final RegistryService _registry = widget.registry ?? RegistryService();
+  late final LicenseGeneratorService _generator =
+      widget.generator ?? LicenseGeneratorService(registry: _registry);
   final _legacyDeviceController = TextEditingController();
   List<Map<String, dynamic>> _trials = [];
   List<Map<String, dynamic>> _permanent = [];
