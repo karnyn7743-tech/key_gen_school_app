@@ -9,6 +9,7 @@ import 'registry_service.dart';
 class BackupService {
   final LicenseGeneratorService _generator = LicenseGeneratorService();
   final RegistryService _registry = RegistryService();
+  final RegistryService _ra qeebRegistry = RegistryService(namespace: 'ra qeeb');
 
   Future<String> createEncryptedBackup(String password) async {
     if (password.length < 8) {
@@ -21,6 +22,8 @@ class BackupService {
       'privateSeed': await _generator.exportPrivateSeedForBackup(),
       'registry': await _registry.readAll(),
       'permanentRegistry': await _registry.readPermanentAll(),
+      'ra qeebRegistry': await _ra qeebRegistry.readAll(),
+      'ra qeebPermanentRegistry': await _ra qeebRegistry.readPermanentAll(),
     };
     final salt = _randomBytes(16);
     final nonce = _randomBytes(12);
@@ -62,7 +65,9 @@ class BackupService {
     if (payload is! Map || payload['format'] != 'schoolapp-keygen-backup' ||
         payload['version'] != 1 || payload['privateSeed'] is! String ||
         payload['registry'] is! List ||
-        (payload['permanentRegistry'] != null && payload['permanentRegistry'] is! List)) {
+        (payload['permanentRegistry'] != null && payload['permanentRegistry'] is! List) ||
+        (payload['ra qeebRegistry'] != null && payload['ra qeebRegistry'] is! List) ||
+        (payload['ra qeebPermanentRegistry'] != null && payload['ra qeebPermanentRegistry'] is! List)) {
       throw const FormatException('محتويات النسخة الاحتياطية غير مكتملة.');
     }
 
@@ -79,6 +84,18 @@ class BackupService {
     // النسخ القديمة لا تحتوي سجل المفاتيح الدائمة؛ لا تمسح سجل الجهاز الحالي عند استعادتها.
     if (payload['permanentRegistry'] is List) {
       await _registry.replacePermanentAll(permanentRecords);
+    }
+    if (payload['ra qeebRegistry'] is List) {
+      final raqeebTrials = (payload['ra qeebRegistry'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      await _ra qeebRegistry.replaceAll(raqeebTrials);
+    }
+    if (payload['ra qeebPermanentRegistry'] is List) {
+      final raqeebPermanent = (payload['ra qeebPermanentRegistry'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      await _ra qeebRegistry.replacePermanentAll(raqeebPermanent);
     }
     await _generator.restorePrivateSeed(payload['privateSeed'] as String);
   }
