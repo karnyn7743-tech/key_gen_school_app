@@ -4,12 +4,14 @@ import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 
 import 'license_generator_service.dart';
+import 'community_license_issuer_service.dart';
 import 'registry_service.dart';
 
 class BackupService {
   final LicenseGeneratorService _generator = LicenseGeneratorService();
   final RegistryService _registry = RegistryService();
   final RegistryService _raqeebRegistry = RegistryService(namespace: 'raqeeb');
+  final CommunityLicenseIssuerService _communityIssuer = CommunityLicenseIssuerService();
 
   Future<String> createEncryptedBackup(String password) async {
     if (password.length < 8) {
@@ -24,6 +26,8 @@ class BackupService {
       'permanentRegistry': await _registry.readPermanentAll(),
       'raqeebRegistry': await _raqeebRegistry.readAll(),
       'raqeebPermanentRegistry': await _raqeebRegistry.readPermanentAll(),
+      'communityPrivateSeed': await _communityIssuer.exportPrivateSeedForBackup(),
+      'communityLicenseRegistry': await _communityIssuer.readAllLicenses(),
     };
     final salt = _randomBytes(16);
     final nonce = _randomBytes(12);
@@ -67,7 +71,10 @@ class BackupService {
         payload['registry'] is! List ||
         (payload['permanentRegistry'] != null && payload['permanentRegistry'] is! List) ||
         (payload['raqeebRegistry'] != null && payload['raqeebRegistry'] is! List) ||
-        (payload['raqeebPermanentRegistry'] != null && payload['raqeebPermanentRegistry'] is! List)) {
+        (payload['raqeebPermanentRegistry'] != null && payload['raqeebPermanentRegistry'] is! List) ||
+        (payload['communityPrivateSeed'] != null && payload['communityPrivateSeed'] is! String) ||
+        (payload['communityLicenseRegistry'] != null && payload['communityLicenseRegistry'] is! List) ||
+        (payload.containsKey('communityPrivateSeed') != payload.containsKey('communityLicenseRegistry'))) {
       throw const FormatException('محتويات النسخة الاحتياطية غير مكتملة.');
     }
 
@@ -98,6 +105,13 @@ class BackupService {
       await _raqeebRegistry.replacePermanentAll(raqeebPermanent);
     }
     await _generator.restorePrivateSeed(payload['privateSeed'] as String);
+    // Older backups omit the third product; leave its current key and history untouched.
+    if (payload['communityPrivateSeed'] is String && payload['communityLicenseRegistry'] is List) {
+      final communityRecords = (payload['communityLicenseRegistry'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      await _communityIssuer.restorePrivateSeed(payload['communityPrivateSeed'] as String);
+      await CommunityLicenseRegistry().replaceAll(communityRecords);
+    }
   }
 
   Future<SecretKey> _deriveKey(String password, List<int> salt) {
