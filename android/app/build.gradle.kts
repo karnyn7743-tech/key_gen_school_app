@@ -73,7 +73,7 @@ val syncReleaseApkForFlutter = tasks.register<Copy>("syncReleaseApkForFlutter") 
     }
 }
 
-tasks.named("assembleRelease") {
+tasks.matching { it.name == "assembleRelease" }.configureEach {
     finalizedBy(syncReleaseApkForFlutter)
 }
 
