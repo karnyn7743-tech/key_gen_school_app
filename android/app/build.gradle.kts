@@ -54,6 +54,29 @@ android {
     }
 }
 
+// Flutter's CLI expects the release APK under <project>/build/app/outputs/flutter-apk.
+// With the modern Android Gradle Plugin plugin DSL, AGP may leave it only under
+// android/app/build/outputs/apk/release, so synchronize it after assembleRelease.
+val releaseApkForFlutter = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+val flutterCliApkDirectory = rootProject.projectDir.parentFile.resolve("build/app/outputs/flutter-apk")
+
+val syncReleaseApkForFlutter = tasks.register<Copy>("syncReleaseApkForFlutter") {
+    from(releaseApkForFlutter)
+    into(flutterCliApkDirectory)
+
+    doFirst {
+        val sourceApk = releaseApkForFlutter.get().asFile
+        if (!sourceApk.isFile || sourceApk.length() == 0L) {
+            throw GradleException("Release APK was not found at ${sourceApk.absolutePath}")
+        }
+        flutterCliApkDirectory.mkdirs()
+    }
+}
+
+tasks.named("assembleRelease") {
+    finalizedBy(syncReleaseApkForFlutter)
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
