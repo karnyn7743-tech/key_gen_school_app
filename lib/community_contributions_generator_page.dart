@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'services/license_generator_service.dart';
+import 'services/backup_service.dart';
 
 class CommunityContributionsGeneratorPage extends StatefulWidget {
   const CommunityContributionsGeneratorPage({super.key});
@@ -19,6 +21,8 @@ class CommunityContributionsGeneratorPage extends StatefulWidget {
 class _CommunityContributionsGeneratorPageState
     extends State<CommunityContributionsGeneratorPage> {
   final _generator = LicenseGeneratorService();
+  final _backup = BackupService();
+  final _backupPassword = TextEditingController();
   final _licenseId = TextEditingController();
   final _institutionId = TextEditingController();
   final _installationId = TextEditingController();
@@ -71,6 +75,7 @@ class _CommunityContributionsGeneratorPageState
     _licenseId.dispose();
     _institutionId.dispose();
     _installationId.dispose();
+    _backupPassword.dispose();
     super.dispose();
   }
 
@@ -80,6 +85,50 @@ class _CommunityContributionsGeneratorPageState
       if (mounted) setState(() => _publicKey = value);
     } catch (e) {
       if (mounted) setState(() => _error = 'تعذر قراءة مفتاح التوقيع: $e');
+    }
+  }
+
+  Future<void> _restoreMatchingBackup() async {
+    if (_busy) return;
+    final password = _backupPassword.text;
+    if (password.length < 8) {
+      setState(() => _error = 'أدخل كلمة مرور النسخة الاحتياطية (8 أحرف على الأقل).');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _licenseText = null;
+    });
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.single;
+      final content = picked.bytes != null
+          ? utf8.decode(picked.bytes!)
+          : await File(picked.path!).readAsString();
+      await _backup.restoreEncryptedBackup(
+        content,
+        password,
+        requireCommunityContributionsKey: true,
+      );
+      final restoredPublicKey = await _generator.getPublicKey();
+      if (mounted) {
+        setState(() {
+          _publicKey = restoredPublicKey;
+          _error = restoredPublicKey == LicenseGeneratorService.communityContributionsExpectedPublicKey
+              ? null
+              : 'تمت الاستعادة لكن المفتاح لم يجتز فحص المطابقة.';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -194,6 +243,40 @@ class _CommunityContributionsGeneratorPageState
                         color: _publicKey == null ? Colors.blueGrey : _keyMatches ? Colors.green.shade800 : Colors.red.shade800,
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'استعادة مفتاح التوقيع المعتمد',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'إذا كان المفتاح الحالي غير مطابق، استعد النسخة الاحتياطية المشفّرة التي تحتوي على المفتاح العام المعتمد أعلاه. لن تُستعاد أي سجلات إذا كان مفتاح النسخة غير مطابق.',
+                      style: TextStyle(fontSize: 12, color: Colors.blueGrey),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _backupPassword,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'كلمة مرور النسخة الاحتياطية',
+                        prefixIcon: Icon(Icons.lock_outline),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _restoreMatchingBackup,
+                      icon: const Icon(Icons.settings_backup_restore),
+                      label: const Text('استعادة نسخة احتياطية والتحقق من المفتاح'),
                     ),
                   ],
                 ),
