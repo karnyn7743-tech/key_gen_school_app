@@ -102,15 +102,26 @@ class LicenseGeneratorService {
     return base64Encode(seed);
   }
 
-  Future<void> restorePrivateSeed(String encodedSeed) async {
+  Future<void> restorePrivateSeed(
+    String encodedSeed, {
+    String? expectedPublicKey,
+  }) async {
     final seed = base64Decode(encodedSeed);
     if (seed.length != 32) {
       throw const FormatException('مفتاح التوقيع في النسخة الاحتياطية غير صالح.');
     }
     final pair = await _ed25519.newKeyPairFromSeed(seed);
     final publicKey = await pair.extractPublicKey();
+    final derivedPublicKey =
+        base64UrlEncode(publicKey.bytes).replaceAll('=', '');
     if (publicKey.bytes.length != 32) {
       throw const FormatException('تعذر التحقق من مفتاح التوقيع المستعاد.');
+    }
+    if (expectedPublicKey != null && derivedPublicKey != expectedPublicKey) {
+      throw StateError(
+        'النسخة الاحتياطية لا تحتوي مفتاح التوقيع المعتمد للمساهمات المجتمعية. '
+        'لم يتم تغيير المفتاح المحلي أو سجلات المولّد.',
+      );
     }
     await _secureStorage.write(
       key: _privateSeedStorageKey,

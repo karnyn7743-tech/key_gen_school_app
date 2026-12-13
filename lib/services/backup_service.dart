@@ -45,7 +45,11 @@ class BackupService {
     });
   }
 
-  Future<void> restoreEncryptedBackup(String backupText, String password) async {
+  Future<void> restoreEncryptedBackup(
+    String backupText,
+    String password, {
+    bool requireCommunityContributionsKey = false,
+  }) async {
     final outer = jsonDecode(backupText);
     if (outer is! Map || outer['format'] != 'schoolapp-keygen-encrypted' ||
         outer['version'] != 1) {
@@ -80,6 +84,14 @@ class BackupService {
         : (payload['permanentRegistry'] as List)
             .map((item) => Map<String, dynamic>.from(item as Map))
             .toList();
+    // استعادة المفتاح والتحقق منه تسبق أي تعديل في سجلات الأجهزة؛
+    // النسخة ذات المفتاح غير المطابق لا تغيّر بيانات المولّد.
+    await _generator.restorePrivateSeed(
+      payload['privateSeed'] as String,
+      expectedPublicKey: requireCommunityContributionsKey
+          ? LicenseGeneratorService.communityContributionsExpectedPublicKey
+          : null,
+    );
     await _registry.replaceAll(records);
     // النسخ القديمة لا تحتوي سجل المفاتيح الدائمة؛ لا تمسح سجل الجهاز الحالي عند استعادتها.
     if (payload['permanentRegistry'] is List) {
@@ -97,7 +109,6 @@ class BackupService {
           .toList();
       await _raqeebRegistry.replacePermanentAll(raqeebPermanent);
     }
-    await _generator.restorePrivateSeed(payload['privateSeed'] as String);
   }
 
   Future<SecretKey> _deriveKey(String password, List<int> salt) {
