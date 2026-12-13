@@ -91,10 +91,10 @@ class _CommunityContributionsGeneratorPageState
       firstDate: now,
       lastDate: DateTime(now.year + 30),
       helpText: 'حدد آخر يوم لصلاحية الترخيص',
-      cancelText: 'دائم',
+      cancelText: 'إلغاء',
       confirmText: 'اعتماد التاريخ',
     );
-    if (!mounted) return;
+    if (!mounted || value == null) return;
     setState(() => _expiresAt = value);
   }
 
