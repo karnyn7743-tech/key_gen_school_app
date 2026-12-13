@@ -81,7 +81,7 @@ class _CommunityContributionsGeneratorPageState
 
   Future<void> _loadPublicKey() async {
     try {
-      final value = await _generator.getPublicKey();
+      final value = await _generator.getExistingPublicKey();
       if (mounted) setState(() => _publicKey = value);
     } catch (e) {
       if (mounted) setState(() => _error = 'تعذر قراءة مفتاح التوقيع: $e');
@@ -116,13 +116,13 @@ class _CommunityContributionsGeneratorPageState
         password,
         requireCommunityContributionsKey: true,
       );
-      final restoredPublicKey = await _generator.getPublicKey();
+      final restoredPublicKey = await _generator.getExistingPublicKey();
       if (mounted) {
         setState(() {
           _publicKey = restoredPublicKey;
           _error = restoredPublicKey == LicenseGeneratorService.communityContributionsExpectedPublicKey
               ? null
-              : 'تمت الاستعادة لكن المفتاح لم يجتز فحص المطابقة.';
+              : 'لم يتم العثور بعد الاستعادة على المفتاح العام المعتمد.';
         });
       }
     } catch (e) {
@@ -235,12 +235,12 @@ class _CommunityContributionsGeneratorPageState
                     const SizedBox(height: 8),
                     Text(
                       _publicKey == null
-                          ? 'جارٍ التحقق من تطابق المفتاح.'
+                          ? 'لا يوجد مفتاح محفوظ على هذا الجهاز. الإصدار والنسخ الاحتياطي متوقفان حتى استعادة النسخة الأصلية؛ لن يتم إنشاء مفتاح بديل.'
                           : _keyMatches
                               ? 'المفتاح مطابق للتطبيق ويمكن إصدار التراخيص.'
                               : 'المفتاح غير مطابق. تم تعطيل الإصدار حتى استعادة المفتاح الصحيح.',
                       style: TextStyle(
-                        color: _publicKey == null ? Colors.blueGrey : _keyMatches ? Colors.green.shade800 : Colors.red.shade800,
+                        color: _publicKey == null ? Colors.red.shade800 : _keyMatches ? Colors.green.shade800 : Colors.red.shade800,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -260,7 +260,7 @@ class _CommunityContributionsGeneratorPageState
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'إذا كان المفتاح الحالي غير مطابق، استعد النسخة الاحتياطية المشفّرة التي تحتوي على المفتاح العام المعتمد أعلاه. لن تُستعاد أي سجلات إذا كان مفتاح النسخة غير مطابق.',
+                      'إذا كان المفتاح غير موجود أو غير مطابق، استعد النسخة الاحتياطية المشفّرة التي تحتوي على المفتاح العام المعتمد أعلاه. لن يُنشأ مفتاح بديل، ولن تُستعاد السجلات إذا كان مفتاح النسخة غير مطابق.',
                       style: TextStyle(fontSize: 12, color: Colors.blueGrey),
                     ),
                     const SizedBox(height: 10),
