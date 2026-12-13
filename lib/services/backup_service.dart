@@ -84,8 +84,20 @@ class BackupService {
         : (payload['permanentRegistry'] as List)
             .map((item) => Map<String, dynamic>.from(item as Map))
             .toList();
-    // استعادة المفتاح والتحقق منه تسبق أي تعديل في سجلات الأجهزة؛
-    // النسخة ذات المفتاح غير المطابق لا تغيّر بيانات المولّد.
+    // نتحقق من جميع السجلات قبل كتابة المفتاح أو استبدال أي بيانات.
+    final raqeebTrials = payload['raqeebRegistry'] is List
+        ? (payload['raqeebRegistry'] as List)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList()
+        : null;
+    final raqeebPermanent = payload['raqeebPermanentRegistry'] is List
+        ? (payload['raqeebPermanentRegistry'] as List)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList()
+        : null;
+
+    // لا يُكتب المفتاح إلا بعد اشتقاق المفتاح العام والتحقق من مطابقته.
+    // النسخة ذات المفتاح غير المطابق لا تغيّر المفتاح أو السجلات المحلية.
     await _generator.restorePrivateSeed(
       payload['privateSeed'] as String,
       expectedPublicKey: requireCommunityContributionsKey
@@ -97,16 +109,10 @@ class BackupService {
     if (payload['permanentRegistry'] is List) {
       await _registry.replacePermanentAll(permanentRecords);
     }
-    if (payload['raqeebRegistry'] is List) {
-      final raqeebTrials = (payload['raqeebRegistry'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
+    if (raqeebTrials != null) {
       await _raqeebRegistry.replaceAll(raqeebTrials);
     }
-    if (payload['raqeebPermanentRegistry'] is List) {
-      final raqeebPermanent = (payload['raqeebPermanentRegistry'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
+    if (raqeebPermanent != null) {
       await _raqeebRegistry.replacePermanentAll(raqeebPermanent);
     }
   }
