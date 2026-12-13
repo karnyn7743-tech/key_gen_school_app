@@ -213,6 +213,7 @@ class CommunityLicenseEnvelope {
         institutionId.trim().isEmpty ||
         installationId.trim().isEmpty ||
         allowedRoles.isEmpty ||
+        !allowedRoles.contains('admin') ||
         allowedRoles.any((role) => !CommunityLicenseEnvelope.allowedRoles.contains(role)) ||
         permissionCeiling.any((permission) =>
             !CommunityLicenseEnvelope.allowedPermissions.contains(permission)) ||
