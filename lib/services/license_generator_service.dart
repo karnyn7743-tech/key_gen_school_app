@@ -90,6 +90,17 @@ class LicenseGeneratorService {
         '${base64UrlEncode(signature.bytes).replaceAll('=', '')}';
   }
 
+  /// Reads the currently stored key without creating or replacing anything.
+  /// Returns null when no signing seed exists on this installation.
+  Future<String?> getExistingPublicKey() async {
+    final pair = await _loadExistingKeyPair();
+    if (pair == null) return null;
+    final publicKey = await pair.extractPublicKey();
+    return base64UrlEncode(publicKey.bytes).replaceAll('=', '');
+  }
+
+  /// Legacy key-generator entry point. Kept for the older activation flows.
+  /// Community Contributions must use getExistingPublicKey instead.
   Future<String> getPublicKey() async {
     final pair = await _loadOrCreateKeyPair();
     final publicKey = await pair.extractPublicKey();
@@ -97,7 +108,12 @@ class LicenseGeneratorService {
   }
 
   Future<String> exportPrivateSeedForBackup() async {
-    final pair = await _loadOrCreateKeyPair();
+    final pair = await _loadExistingKeyPair();
+    if (pair == null) {
+      throw StateError(
+        'لا يوجد مفتاح توقيع محفوظ لنسخه احتياطياً. لن يتم إنشاء مفتاح بديل.',
+      );
+    }
     final seed = await pair.extractPrivateKeyBytes();
     return base64Encode(seed);
   }
@@ -129,15 +145,28 @@ class LicenseGeneratorService {
     );
   }
 
-  Future<SimpleKeyPair> _loadOrCreateKeyPair() async {
+  Future<SimpleKeyPair?> _loadExistingKeyPair() async {
     final saved = await _secureStorage.read(key: _privateSeedStorageKey);
-    if (saved != null && saved.isNotEmpty) {
-      final seed = base64Decode(saved);
-      if (seed.length != 32) {
-        throw const FormatException('مفتاح التوقيع المحلي تالف. استعد النسخة الاحتياطية.');
-      }
-      return _ed25519.newKeyPairFromSeed(seed);
+    if (saved == null || saved.isEmpty) return null;
+    late final List<int> seed;
+    try {
+      seed = base64Decode(saved);
+    } on FormatException {
+      throw const FormatException(
+        'بيانات مفتاح التوقيع المحلي تالفة. لا تحذفها ولا تنشئ مفتاحاً بديلاً؛ استعد النسخة الاحتياطية.',
+      );
     }
+    if (seed.length != 32) {
+      throw const FormatException(
+        'مفتاح التوقيع المحلي تالف. لا تنشئ مفتاحاً بديلاً؛ استعد النسخة الاحتياطية.',
+      );
+    }
+    return _ed25519.newKeyPairFromSeed(seed);
+  }
+
+  Future<SimpleKeyPair> _loadOrCreateKeyPair() async {
+    final existing = await _loadExistingKeyPair();
+    if (existing != null) return existing;
 
     final pair = await _ed25519.newKeyPair();
     final seed = await pair.extractPrivateKeyBytes();
@@ -164,14 +193,23 @@ class LicenseGeneratorService {
     DateTime? expiresAt,
     required bool allowAdditionalAdmins,
   }) async {
-    final publicKey = await getPublicKey();
-    if (publicKey != communityContributionsExpectedPublicKey) {
+    // This path is deliberately read-only: never create a replacement key here.
+    final pair = await _loadExistingKeyPair();
+    if (pair == null) {
       throw StateError(
-        'مفتاح التوقيع الحالي لا يطابق المفتاح العام المثبت في تطبيق المساهمات المجتمعية. '
-        'استعد النسخة الاحتياطية الصحيحة للمولّد قبل إصدار التراخيص.',
+        'لم يُعثر على مفتاح التوقيع الأصلي المحفوظ. تم إيقاف الإصدار دون إنشاء مفتاح جديد. '
+        'استعد النسخة الاحتياطية التي تحتوي على المفتاح العام المعتمد.',
       );
     }
-    final pair = await _loadOrCreateKeyPair();
+    final publicKey = await pair.extractPublicKey();
+    final encodedPublicKey =
+        base64UrlEncode(publicKey.bytes).replaceAll('=', '');
+    if (encodedPublicKey != communityContributionsExpectedPublicKey) {
+      throw StateError(
+        'مفتاح التوقيع المحفوظ لا يطابق المفتاح العام المثبت في تطبيق المساهمات المجتمعية. '
+        'تم إيقاف الإصدار دون تغيير المفتاح المحفوظ.',
+      );
+    }
     return CommunityLicenseEnvelope.encode(
       algorithm: _ed25519,
       keyPair: pair,
