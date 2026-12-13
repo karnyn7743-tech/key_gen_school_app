@@ -240,10 +240,10 @@ class CommunityLicenseEnvelope {
       'signature': base64UrlEncode(signature.bytes).replaceAll('=', ''),
     });
   }
-}
 
   List<int> _randomBytes(int length) {
     final random = Random.secure();
     return List<int>.generate(length, (_) => random.nextInt(256));
   }
 }
+
