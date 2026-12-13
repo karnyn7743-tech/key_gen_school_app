@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'community_contributions_generator_page.dart';
 import 'license_history_section.dart';
 import 'raqeeb_generator_page.dart';
 import 'services/backup_service.dart';
@@ -90,6 +91,32 @@ class ProductSelectionPage extends StatelessWidget {
                           ),
                           icon: const Icon(Icons.key),
                           label: const Text('فتح شاشة كنترول الأتمتة'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Icon(Icons.account_balance_outlined, size: 34, color: Color(0xFF0F766E)),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'إصدار مفاتيح تطبيق المساهمات المجتمعية',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.tonalIcon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const CommunityContributionsGeneratorPage()),
+                          ),
+                          icon: const Icon(Icons.key),
+                          label: const Text('فتح شاشة المساهمات المجتمعية'),
                         ),
                       ],
                     ),
