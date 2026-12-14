@@ -11,6 +11,8 @@ class LicenseGeneratorService {
   static const String _permanentSalt = 'STUGRA_SCAN_SECRET_KEY_2026';
   static const String _privateSeedStorageKey = 'schoolapp_raqeeb_ed25519_private_seed_v2';
   static const String _backupConfirmedStorageKey = 'schoolapp_raqeeb_ed25519_backup_confirmed_v2';
+  // يمنع استعادة بذرة التوقيع القديمة من نسخة احتياطية سابقة بالخطأ.
+  static const String _retiredPublicKey = 'EtXGQQsylTZwTs1ZBsQxhPujIzjKDrDZQUpvNltTKlU';
   static const int trialDays = 10;
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
@@ -52,9 +54,6 @@ class LicenseGeneratorService {
       'n': base64UrlEncode(nonce).replaceAll('=', ''),
     });
     final payloadBytes = utf8.encode(payload);
-    if (!await isBackupConfirmed()) {
-      throw StateError('أنشئ النسخة الاحتياطية المشفّرة للمفتاح الجديد أولاً.');
-    }
     final pair = await _loadSigningKeyPair();
     final signature = await _ed25519.sign(payloadBytes, keyPair: pair);
     final token = 'TRIAL2.'
@@ -157,6 +156,10 @@ class LicenseGeneratorService {
     final publicKey = await pair.extractPublicKey();
     if (publicKey.bytes.length != 32) {
       throw const FormatException('تعذر التحقق من مفتاح التوقيع المستعاد.');
+    }
+    final encodedPublicKey = base64UrlEncode(publicKey.bytes).replaceAll('=', '');
+    if (encodedPublicKey == _retiredPublicKey) {
+      throw StateError('هذه النسخة الاحتياطية تحتوي مفتاح رقيب القديم المتوقف، ولا يمكن اعتماده كمفتاح جديد.');
     }
     await _secureStorage.write(key: _privateSeedStorageKey, value: base64Encode(seed));
     final saved = await _secureStorage.read(key: _privateSeedStorageKey);
