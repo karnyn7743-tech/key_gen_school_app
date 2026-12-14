@@ -118,6 +118,11 @@ class LicenseGeneratorService {
     );
   }
 
+  List<int> _randomBytes(int length) {
+    final random = Random.secure();
+    return List<int>.generate(length, (_) => random.nextInt(256));
+  }
+
   Future<SimpleKeyPair> _loadOrCreateKeyPair() async {
     final saved = await _secureStorage.read(key: _privateSeedStorageKey);
     if (saved != null && saved.isNotEmpty) {
