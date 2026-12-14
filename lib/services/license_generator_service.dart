@@ -150,13 +150,10 @@ class LicenseGeneratorService {
       return pair;
     }
 
-    final pair = await _ed25519.newKeyPair();
-    await _verifyRaqeebPublicKey(pair);
-    final seed = await pair.extractPrivateKeyBytes();
-    await _secureStorage.write(
-      key: _privateSeedStorageKey,
-      value: base64Encode(seed),
+    throw StateError(
+      'لم يتم العثور على بذرة التوقيع الأصلية لرقيب في التخزين الآمن. '
+      'لن ينشئ المولّد مفتاحاً عشوائياً بديلاً؛ لأن تطبيق رقيب لن يقبله. '
+      'يلزم استعادة النسخة الاحتياطية الأصلية المطابقة.',
     );
-    return pair;
   }
 }
