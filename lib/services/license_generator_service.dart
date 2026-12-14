@@ -72,6 +72,9 @@ class LicenseGeneratorService {
   }
 
   Future<String> recreateTrialCode(Map<String, dynamic> record) async {
+    if (!await isBackupConfirmed()) {
+      throw StateError('أنشئ النسخة الاحتياطية المشفّرة للمفتاح الجديد أولاً.');
+    }
     final deviceId = record['deviceId'];
     final issuedAt = record['issuedAt'];
     final expiresAt = record['expiresAt'];
