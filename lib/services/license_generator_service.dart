@@ -109,8 +109,6 @@ class LicenseGeneratorService {
     }
     final pair = await _ed25519.newKeyPairFromSeed(seed);
     final publicKey = await pair.extractPublicKey();
-    final derivedPublicKey =
-        base64UrlEncode(publicKey.bytes).replaceAll('=', '');
     if (publicKey.bytes.length != 32) {
       throw const FormatException('تعذر التحقق من مفتاح التوقيع المستعاد.');
     }
@@ -138,5 +136,4 @@ class LicenseGeneratorService {
     );
     return pair;
   }
-
 }
