@@ -10,6 +10,9 @@ import 'registry_service.dart';
 class LicenseGeneratorService {
   static const String _permanentSalt = 'STUGRA_SCAN_SECRET_KEY_2026';
   static const String _privateSeedStorageKey = 'schoolapp_ed25519_private_seed_v1';
+  // المفتاح العام المثبت داخل تطبيق رقيب للتحقق من تراخيص TRIAL2.
+  static const String _raqeebTrial2PublicKey =
+      'EtXGQQsylTZwTs1ZBsQxhPujIzjKDrDZQUpvNltTKlU';
   static const int trialDays = 10;
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
@@ -112,6 +115,7 @@ class LicenseGeneratorService {
     if (publicKey.bytes.length != 32) {
       throw const FormatException('تعذر التحقق من مفتاح التوقيع المستعاد.');
     }
+    await _verifyRaqeebPublicKey(pair);
     await _secureStorage.write(
       key: _privateSeedStorageKey,
       value: base64Encode(seed),
@@ -123,6 +127,17 @@ class LicenseGeneratorService {
     return List<int>.generate(length, (_) => random.nextInt(256));
   }
 
+  Future<void> _verifyRaqeebPublicKey(SimpleKeyPair pair) async {
+    final publicKey = await pair.extractPublicKey();
+    final encoded = base64UrlEncode(publicKey.bytes).replaceAll('=', '');
+    if (encoded != _raqeebTrial2PublicKey) {
+      throw StateError(
+        'مفتاح التوقيع لا يطابق المفتاح العام المثبت في تطبيق رقيب. '
+        'تم إيقاف الإصدار والاستعادة دون استبدال المفتاح المحفوظ.',
+      );
+    }
+  }
+
   Future<SimpleKeyPair> _loadOrCreateKeyPair() async {
     final saved = await _secureStorage.read(key: _privateSeedStorageKey);
     if (saved != null && saved.isNotEmpty) {
@@ -130,10 +145,13 @@ class LicenseGeneratorService {
       if (seed.length != 32) {
         throw const FormatException('مفتاح التوقيع المحلي تالف. استعد النسخة الاحتياطية.');
       }
-      return _ed25519.newKeyPairFromSeed(seed);
+      final pair = await _ed25519.newKeyPairFromSeed(seed);
+      await _verifyRaqeebPublicKey(pair);
+      return pair;
     }
 
     final pair = await _ed25519.newKeyPair();
+    await _verifyRaqeebPublicKey(pair);
     final seed = await pair.extractPrivateKeyBytes();
     await _secureStorage.write(
       key: _privateSeedStorageKey,
