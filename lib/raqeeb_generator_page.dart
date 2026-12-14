@@ -1,9 +1,8 @@
-import 'dart:io';
+import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import 'license_history_section.dart';
 import 'services/backup_service.dart';
@@ -93,13 +92,16 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
           throw Exception('أدخل كلمة مرور لا تقل عن 8 أحرف للنسخة الاحتياطية.');
         }
         final backupText = await _backup.createEncryptedBackup(password);
-        final dir = await getTemporaryDirectory();
-        final file = File('${dir.path}/raqeeb_signing_key_backup.json');
-        await file.writeAsString(backupText, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'نسخة احتياطية مشفّرة لمفتاح توقيع رقيب الجديد. احتفظ بالملف وكلمة المرور في مكانين آمنين.',
+        final savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: 'احفظ النسخة الاحتياطية المشفّرة لمفتاح رقيب',
+          fileName: 'raqeeb_signing_key_backup.json',
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+          bytes: Uint8List.fromList(utf8.encode(backupText)),
         );
+        if (savedPath == null || savedPath.isEmpty) {
+          throw Exception('لم يتم حفظ النسخة الاحتياطية. أعد المحاولة واختر مكاناً لحفظ الملف.');
+        }
         await _generator.markCurrentKeyBackedUp();
         if (mounted) {
           setState(() {
