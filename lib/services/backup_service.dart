@@ -47,9 +47,8 @@ class BackupService {
 
   Future<void> restoreEncryptedBackup(
     String backupText,
-    String password, {
-    bool requireCommunityContributionsKey = false,
-  }) async {
+    String password,
+  ) async {
     final outer = jsonDecode(backupText);
     if (outer is! Map || outer['format'] != 'schoolapp-keygen-encrypted' ||
         outer['version'] != 1) {
@@ -86,12 +85,7 @@ class BackupService {
             .toList();
     // استعادة المفتاح والتحقق منه تسبق أي تعديل في سجلات الأجهزة؛
     // النسخة ذات المفتاح غير المطابق لا تغيّر بيانات المولّد.
-    await _generator.restorePrivateSeed(
-      payload['privateSeed'] as String,
-      expectedPublicKey: requireCommunityContributionsKey
-          ? LicenseGeneratorService.communityContributionsExpectedPublicKey
-          : null,
-    );
+    await _generator.restorePrivateSeed(payload['privateSeed'] as String);
     await _registry.replaceAll(records);
     // النسخ القديمة لا تحتوي سجل المفاتيح الدائمة؛ لا تمسح سجل الجهاز الحالي عند استعادتها.
     if (payload['permanentRegistry'] is List) {

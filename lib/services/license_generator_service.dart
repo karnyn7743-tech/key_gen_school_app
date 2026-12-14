@@ -10,6 +10,9 @@ import 'registry_service.dart';
 class LicenseGeneratorService {
   static const String _permanentSalt = 'STUGRA_SCAN_SECRET_KEY_2026';
   static const String _privateSeedStorageKey = 'schoolapp_ed25519_private_seed_v1';
+  // المفتاح العام المثبت داخل تطبيق رقيب للتحقق من تراخيص TRIAL2.
+  static const String _raqeebTrial2PublicKey =
+      'EtXGQQsylTZwTs1ZBsQxhPujIzjKDrDZQUpvNltTKlU';
   static const int trialDays = 10;
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
@@ -102,31 +105,37 @@ class LicenseGeneratorService {
     return base64Encode(seed);
   }
 
-  Future<void> restorePrivateSeed(
-    String encodedSeed, {
-    String? expectedPublicKey,
-  }) async {
+  Future<void> restorePrivateSeed(String encodedSeed) async {
     final seed = base64Decode(encodedSeed);
     if (seed.length != 32) {
       throw const FormatException('مفتاح التوقيع في النسخة الاحتياطية غير صالح.');
     }
     final pair = await _ed25519.newKeyPairFromSeed(seed);
     final publicKey = await pair.extractPublicKey();
-    final derivedPublicKey =
-        base64UrlEncode(publicKey.bytes).replaceAll('=', '');
     if (publicKey.bytes.length != 32) {
       throw const FormatException('تعذر التحقق من مفتاح التوقيع المستعاد.');
     }
-    if (expectedPublicKey != null && derivedPublicKey != expectedPublicKey) {
-      throw StateError(
-        'النسخة الاحتياطية لا تحتوي مفتاح التوقيع المعتمد للمساهمات المجتمعية. '
-        'لم يتم تغيير المفتاح المحلي أو سجلات المولّد.',
-      );
-    }
+    await _verifyRaqeebPublicKey(pair);
     await _secureStorage.write(
       key: _privateSeedStorageKey,
       value: base64Encode(seed),
     );
+  }
+
+  List<int> _randomBytes(int length) {
+    final random = Random.secure();
+    return List<int>.generate(length, (_) => random.nextInt(256));
+  }
+
+  Future<void> _verifyRaqeebPublicKey(SimpleKeyPair pair) async {
+    final publicKey = await pair.extractPublicKey();
+    final encoded = base64UrlEncode(publicKey.bytes).replaceAll('=', '');
+    if (encoded != _raqeebTrial2PublicKey) {
+      throw StateError(
+        'مفتاح التوقيع لا يطابق المفتاح العام المثبت في تطبيق رقيب. '
+        'تم إيقاف الإصدار والاستعادة دون استبدال المفتاح المحفوظ.',
+      );
+    }
   }
 
   Future<SimpleKeyPair> _loadOrCreateKeyPair() async {
@@ -136,125 +145,18 @@ class LicenseGeneratorService {
       if (seed.length != 32) {
         throw const FormatException('مفتاح التوقيع المحلي تالف. استعد النسخة الاحتياطية.');
       }
-      return _ed25519.newKeyPairFromSeed(seed);
+      final pair = await _ed25519.newKeyPairFromSeed(seed);
+      await _verifyRaqeebPublicKey(pair);
+      return pair;
     }
 
     final pair = await _ed25519.newKeyPair();
+    await _verifyRaqeebPublicKey(pair);
     final seed = await pair.extractPrivateKeyBytes();
     await _secureStorage.write(
       key: _privateSeedStorageKey,
       value: base64Encode(seed),
     );
     return pair;
-  }
-
-  static const String communityContributionsKeyId =
-      'community-contributions-issuer-2026';
-  static const String communityContributionsExpectedPublicKey =
-      'X-MM-HmVXwbGHPnsB5MeqxaAHCF_DqsHZ03Mg3jc-Nc';
-
-  /// Issues the exact signed JSON envelope consumed by Community_contributions.
-  Future<String> generateCommunityContributionsLicense({
-    required String licenseId,
-    required String institutionId,
-    required String installationId,
-    required List<String> allowedRoles,
-    required List<String> permissionCeiling,
-    required DateTime issuedAt,
-    DateTime? expiresAt,
-    required bool allowAdditionalAdmins,
-  }) async {
-    final publicKey = await getPublicKey();
-    if (publicKey != communityContributionsExpectedPublicKey) {
-      throw StateError(
-        'مفتاح التوقيع الحالي لا يطابق المفتاح العام المثبت في تطبيق المساهمات المجتمعية. '
-        'استعد النسخة الاحتياطية الصحيحة للمولّد قبل إصدار التراخيص.',
-      );
-    }
-    final pair = await _loadOrCreateKeyPair();
-    return CommunityLicenseEnvelope.encode(
-      algorithm: _ed25519,
-      keyPair: pair,
-      keyId: communityContributionsKeyId,
-      licenseId: licenseId,
-      institutionId: institutionId,
-      installationId: installationId,
-      allowedRoles: allowedRoles,
-      permissionCeiling: permissionCeiling,
-      issuedAt: issuedAt,
-      expiresAt: expiresAt,
-      allowAdditionalAdmins: allowAdditionalAdmins,
-    );
-  }
-
-  List<int> _randomBytes(int length) {
-    final random = Random.secure();
-    return List<int>.generate(length, (_) => random.nextInt(256));
-  }
-}
-
-/// Shared envelope encoder, kept independently testable without secure storage.
-class CommunityLicenseEnvelope {
-  static const Set<String> allowedRoles = {
-    'admin', 'accountant', 'data_entry', 'auditor', 'custom',
-  };
-
-  static const Set<String> allowedPermissions = {
-    'users.manage', 'students.view', 'students.manage', 'payments.view',
-    'payments.manage', 'sponsorship.manage', 'expenses.view', 'expenses.manage',
-    'staff_finance.manage', 'reports.view', 'financial.close',
-    'financial.reopen', 'settings.manage',
-  };
-
-  static Future<String> encode({
-    required Ed25519 algorithm,
-    required SimpleKeyPair keyPair,
-    required String keyId,
-    required String licenseId,
-    required String institutionId,
-    required String installationId,
-    required List<String> allowedRoles,
-    required List<String> permissionCeiling,
-    required DateTime issuedAt,
-    DateTime? expiresAt,
-    required bool allowAdditionalAdmins,
-  }) async {
-    if (keyId != LicenseGeneratorService.communityContributionsKeyId ||
-        licenseId.trim().isEmpty ||
-        institutionId.trim().isEmpty ||
-        installationId.trim().isEmpty ||
-        allowedRoles.isEmpty ||
-        !allowedRoles.contains('admin') ||
-        allowedRoles.any((role) => !CommunityLicenseEnvelope.allowedRoles.contains(role)) ||
-        permissionCeiling.any((permission) =>
-            !CommunityLicenseEnvelope.allowedPermissions.contains(permission)) ||
-        allowedRoles.toSet().length != allowedRoles.length ||
-        permissionCeiling.toSet().length != permissionCeiling.length) {
-      throw ArgumentError('بيانات الترخيص أو الأدوار أو الصلاحيات غير صالحة.');
-    }
-    final issuedUtc = issuedAt.toUtc();
-    final expiresUtc = expiresAt?.toUtc();
-    if (expiresUtc != null && !expiresUtc.isAfter(issuedUtc)) {
-      throw ArgumentError('تاريخ انتهاء الترخيص يجب أن يكون بعد تاريخ إصداره.');
-    }
-
-    final claims = <String, dynamic>{
-      'schemaVersion': 1,
-      'licenseId': licenseId.trim(),
-      'institutionId': institutionId.trim(),
-      'installationId': installationId.trim(),
-      'allowedRoles': List<String>.from(allowedRoles),
-      'permissionCeiling': List<String>.from(permissionCeiling),
-      'issuedAt': issuedUtc.toIso8601String(),
-      'expiresAt': expiresUtc?.toIso8601String(),
-      'allowAdditionalAdmins': allowAdditionalAdmins,
-    };
-    final payloadBytes = utf8.encode(jsonEncode(claims));
-    final signature = await algorithm.sign(payloadBytes, keyPair: keyPair);
-    return jsonEncode({
-      'keyId': keyId,
-      'payload': base64UrlEncode(payloadBytes).replaceAll('=', ''),
-      'signature': base64UrlEncode(signature.bytes).replaceAll('=', ''),
-    });
   }
 }
