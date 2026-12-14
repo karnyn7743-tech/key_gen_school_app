@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'license_history_section.dart';
+import 'services/backup_service.dart';
 import 'services/license_generator_service.dart';
 import 'services/registry_service.dart';
 
@@ -14,21 +19,26 @@ class RaqeebGeneratorPage extends StatefulWidget {
 
 class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
   // يجب أن يطابق المفتاح العام المثبت داخل تطبيق رقيب.
-  static const String _raqeebExpectedPublicKey =
-      'EtXGQQsylTZwTs1ZBsQxhPujIzjKDrDZQUpvNltTKlU';
+  // يُملأ بالمفتاح العام الجديد بعد تهيئة المولّد وتحديث تطبيق رقيب.
+  static const String _raqeebExpectedPublicKey = '';
 
   final _deviceController = TextEditingController();
+  final _backupPasswordController = TextEditingController();
+  final _backup = BackupService();
   final _registry = RegistryService(namespace: 'raqeeb');
   late final _generator = LicenseGeneratorService(registry: _registry);
 
   String? _generatedKey;
   String? _error;
   String? _publicKey;
+  String? _signingKeyStatusError;
   int _registeredDevices = 0;
   bool _busy = false;
+  bool _backupConfirmed = false;
 
   bool get _trialSigningKeyMatches =>
-      _publicKey == _raqeebExpectedPublicKey;
+      _publicKey != null && _raqeebExpectedPublicKey.isNotEmpty &&
+      _publicKey == _raqeebExpectedPublicKey && _backupConfirmed;
 
   @override
   void initState() {
@@ -39,23 +49,68 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
   @override
   void dispose() {
     _deviceController.dispose();
+    _backupPasswordController.dispose();
     super.dispose();
   }
 
   Future<void> _refreshStatus() async {
     try {
       final count = await _registry.count();
-      final publicKey = await _generator.getPublicKey();
+      final hasKey = await _generator.hasSigningKey();
+      final publicKey = hasKey ? await _generator.getPublicKey() : null;
+      final backupConfirmed = hasKey && await _generator.isBackupConfirmed();
       if (!mounted) return;
       setState(() {
         _registeredDevices = count;
         _publicKey = publicKey;
+        _backupConfirmed = backupConfirmed;
+        _signingKeyStatusError = null;
+        if (!hasKey) _error = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'تعذر تهيئة مفاتيح رقيب: $e');
+      setState(() {
+        _publicKey = null;
+        _backupConfirmed = false;
+        _signingKeyStatusError = e.toString();
+        _error = 'تعذر تهيئة مفاتيح رقيب: $e';
+      });
     }
   }
+
+  Future<void> _initializeNewKey() => _run(() async {
+        final publicKey = await _generator.initializeNewSigningKey();
+        setState(() {
+          _publicKey = publicKey;
+          _backupConfirmed = false;
+          _generatedKey = null;
+        });
+      });
+
+  Future<void> _createEncryptedBackup() => _run(() async {
+        final password = _backupPasswordController.text;
+        if (password.length < 8) {
+          throw Exception('أدخل كلمة مرور لا تقل عن 8 أحرف للنسخة الاحتياطية.');
+        }
+        final backupText = await _backup.createEncryptedBackup(password);
+        final savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: 'احفظ النسخة الاحتياطية المشفّرة لمفتاح رقيب',
+          fileName: 'raqeeb_signing_key_backup.json',
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+          bytes: Uint8List.fromList(utf8.encode(backupText)),
+        );
+        if (savedPath == null || savedPath.isEmpty) {
+          throw Exception('لم يتم حفظ النسخة الاحتياطية. أعد المحاولة واختر مكاناً لحفظ الملف.');
+        }
+        await _generator.markCurrentKeyBackedUp();
+        if (mounted) {
+          setState(() {
+            _backupConfirmed = true;
+            _error = null;
+          });
+        }
+      });
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -93,11 +148,11 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
       });
 
   Future<void> _makeTrial() => _run(() async {
+        if (!_backupConfirmed) {
+          throw Exception('أنشئ النسخة الاحتياطية المشفّرة للمفتاح الجديد أولاً.');
+        }
         if (!_trialSigningKeyMatches) {
-          throw Exception(
-            'مفتاح التوقيع الحالي لا يطابق المفتاح العام المثبت في تطبيق رقيب. '
-            'لا يمكن إصدار مفتاح تجربة قبل استعادة النسخة الاحتياطية الصحيحة لمولّد المفاتيح.',
-          );
+          throw Exception('لم يُحدّث تطبيق رقيب بعد بالمفتاح العام الجديد. تم إيقاف إصدار التجارب حتى اكتمال تحديث التطبيق والتحقق منه.');
         }
         final id = _deviceId();
         final code = await _generator.generateTrialCode(id, days: 10);
@@ -164,6 +219,41 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    if (_publicKey == null) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _initializeNewKey,
+                        icon: const Icon(Icons.vpn_key),
+                        label: const Text('إنشاء مفتاح توقيع جديد لرقيب'),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'ينشأ المفتاح مرة واحدة ويحفظ في التخزين الآمن على هذا الهاتف. لا تحذف التطبيق أو بياناته، ولا تنتقل إلى هاتف آخر قبل إنشاء النسخة الاحتياطية المشفّرة.',
+                        style: TextStyle(fontSize: 12, color: Colors.deepOrange),
+                      ),
+                    ],
+                    if (_publicKey != null && !_backupConfirmed) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _backupPasswordController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'كلمة مرور النسخة الاحتياطية (8 أحرف على الأقل)',
+                          prefixIcon: Icon(Icons.lock_outline),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _busy ? null : _createEncryptedBackup,
+                        icon: const Icon(Icons.enhanced_encryption),
+                        label: const Text('حفظ نسخة احتياطية مشفّرة للمفتاح'),
+                      ),
+                    ],
+                    if (_publicKey != null && _backupConfirmed)
+                      const Text(
+                        'تم تجهيز النسخة الاحتياطية المشفّرة. إصدار التجارب سيبقى معطلاً حتى تحديث تطبيق رقيب بالمفتاح العام الجديد.',
+                        style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600),
+                      ),
                     FilledButton.icon(
                       onPressed: _busy ? null : _makePermanent,
                       icon: const Icon(Icons.workspace_premium),
@@ -230,16 +320,18 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
                     const SizedBox(height: 6),
                     Text(
                       _publicKey == null
-                          ? 'جارٍ قراءة مفتاح التوقيع...'
+                          ? (_signingKeyStatusError ?? 'لم يُنشأ مفتاح توقيع رقيب الجديد بعد.')
                           : _trialSigningKeyMatches
-                              ? 'مفتاح التوقيع متوافق مع تطبيق رقيب.'
-                              : 'تحذير: مفتاح التوقيع لا يطابق تطبيق رقيب؛ تم تعطيل إصدار مفاتيح التجربة.',
+                              ? 'المفتاح العام مطابق للنسخة المحدّثة من تطبيق رقيب.'
+                              : _backupConfirmed
+                                  ? 'المفتاح الجديد محفوظ والنسخة الاحتياطية جاهزة؛ انتظار تحديث تطبيق رقيب بالمفتاح العام.'
+                                  : 'المفتاح الجديد مهيأ؛ أنشئ نسخة احتياطية مشفّرة قبل المتابعة.',
                       style: TextStyle(
                         color: _publicKey == null
                             ? Colors.blueGrey
                             : _trialSigningKeyMatches
                                 ? Colors.green.shade800
-                                : Colors.red.shade800,
+                                : Colors.orange.shade800,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
