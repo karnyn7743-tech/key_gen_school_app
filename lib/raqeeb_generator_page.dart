@@ -24,6 +24,7 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
   String? _generatedKey;
   String? _error;
   String? _publicKey;
+  String? _signingKeyStatusError;
   int _registeredDevices = 0;
   bool _busy = false;
 
@@ -50,10 +51,15 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
       setState(() {
         _registeredDevices = count;
         _publicKey = publicKey;
+        _signingKeyStatusError = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'تعذر تهيئة مفاتيح رقيب: $e');
+      setState(() {
+        _publicKey = null;
+        _signingKeyStatusError = e.toString();
+        _error = 'تعذر تهيئة مفاتيح رقيب: $e';
+      });
     }
   }
 
@@ -230,7 +236,7 @@ class _RaqeebGeneratorPageState extends State<RaqeebGeneratorPage> {
                     const SizedBox(height: 6),
                     Text(
                       _publicKey == null
-                          ? 'جارٍ قراءة مفتاح التوقيع...'
+                          ? (_signingKeyStatusError ?? 'جارٍ قراءة مفتاح التوقيع...')
                           : _trialSigningKeyMatches
                               ? 'مفتاح التوقيع متوافق مع تطبيق رقيب.'
                               : 'تحذير: مفتاح التوقيع لا يطابق تطبيق رقيب؛ تم تعطيل إصدار مفاتيح التجربة.',
