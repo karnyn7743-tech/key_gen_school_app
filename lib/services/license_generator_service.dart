@@ -127,10 +127,10 @@ class LicenseGeneratorService {
     return List<int>.generate(length, (_) => random.nextInt(256));
   }
 
-  Future<void> _verifyRaqeebPublicKey(SimpleKeyPair pair) async {
+  Future<void> _verifyAutomationControlPublicKey(SimpleKeyPair pair) async {
     final publicKey = await pair.extractPublicKey();
     final encoded = base64UrlEncode(publicKey.bytes).replaceAll('=', '');
-    if (encoded != _raqeebTrial2PublicKey) {
+    if (encoded != _automationControlTrial2PublicKey) {
       throw StateError(
         'مفتاح التوقيع لا يطابق المفتاح العام المثبت في تطبيق كنترول الأتمتة. '
         'تم إيقاف الإصدار والاستعادة دون استبدال المفتاح المحفوظ.',
@@ -146,7 +146,7 @@ class LicenseGeneratorService {
         throw const FormatException('مفتاح التوقيع المحلي تالف. استعد النسخة الاحتياطية.');
       }
       final pair = await _ed25519.newKeyPairFromSeed(seed);
-      await _verifyRaqeebPublicKey(pair);
+      await _verifyAutomationControlPublicKey(pair);
       return pair;
     }
 
