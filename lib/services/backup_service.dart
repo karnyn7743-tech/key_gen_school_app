@@ -9,7 +9,6 @@ import 'registry_service.dart';
 class BackupService {
   final LicenseGeneratorService _generator = LicenseGeneratorService();
   final RegistryService _registry = RegistryService();
-  final RegistryService _raqeebRegistry = RegistryService(namespace: 'raqeeb');
 
   Future<String> createEncryptedBackup(String password) async {
     if (password.length < 8) {
@@ -22,8 +21,6 @@ class BackupService {
       'privateSeed': await _generator.exportPrivateSeedForBackup(),
       'registry': await _registry.readAll(),
       'permanentRegistry': await _registry.readPermanentAll(),
-      'raqeebRegistry': await _raqeebRegistry.readAll(),
-      'raqeebPermanentRegistry': await _raqeebRegistry.readPermanentAll(),
     };
     final salt = _randomBytes(16);
     final nonce = _randomBytes(12);
@@ -68,9 +65,7 @@ class BackupService {
     if (payload is! Map || payload['format'] != 'schoolapp-keygen-backup' ||
         payload['version'] != 1 || payload['privateSeed'] is! String ||
         payload['registry'] is! List ||
-        (payload['permanentRegistry'] != null && payload['permanentRegistry'] is! List) ||
-        (payload['raqeebRegistry'] != null && payload['raqeebRegistry'] is! List) ||
-        (payload['raqeebPermanentRegistry'] != null && payload['raqeebPermanentRegistry'] is! List)) {
+        (payload['permanentRegistry'] != null && payload['permanentRegistry'] is! List)) {
       throw const FormatException('محتويات النسخة الاحتياطية غير مكتملة.');
     }
 
@@ -90,18 +85,6 @@ class BackupService {
     // النسخ القديمة لا تحتوي سجل المفاتيح الدائمة؛ لا تمسح سجل الجهاز الحالي عند استعادتها.
     if (payload['permanentRegistry'] is List) {
       await _registry.replacePermanentAll(permanentRecords);
-    }
-    if (payload['raqeebRegistry'] is List) {
-      final raqeebTrials = (payload['raqeebRegistry'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      await _raqeebRegistry.replaceAll(raqeebTrials);
-    }
-    if (payload['raqeebPermanentRegistry'] is List) {
-      final raqeebPermanent = (payload['raqeebPermanentRegistry'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      await _raqeebRegistry.replacePermanentAll(raqeebPermanent);
     }
   }
 
