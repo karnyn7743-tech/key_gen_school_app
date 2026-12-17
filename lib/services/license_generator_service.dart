@@ -115,7 +115,7 @@ class LicenseGeneratorService {
     if (publicKey.bytes.length != 32) {
       throw const FormatException('تعذر التحقق من مفتاح التوقيع المستعاد.');
     }
-    await _verifyAutomationPublicKey(pair);
+    await _verifyAutomationControlPublicKey(pair);
     await _secureStorage.write(
       key: _privateSeedStorageKey,
       value: base64Encode(seed),
