@@ -130,7 +130,7 @@ class LicenseGeneratorService {
   Future<void> _verifyAutomationControlPublicKey(SimpleKeyPair pair) async {
     final publicKey = await pair.extractPublicKey();
     final encoded = base64UrlEncode(publicKey.bytes).replaceAll('=', '');
-    if (encoded != _automationControlTrial2PublicKey) {
+    if (encoded != _automationTrial2PublicKey) {
       throw StateError(
         'مفتاح التوقيع لا يطابق المفتاح العام المثبت في تطبيق كنترول الأتمتة. '
         'تم إيقاف الإصدار والاستعادة دون استبدال المفتاح المحفوظ.',
