@@ -2,9 +2,13 @@ name: Build Activation Key Generator APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
+      - cleanup/automation-control-only-2026-12-17
     paths:
       - 'lib/**'
       - 'android/**'
