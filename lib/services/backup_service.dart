@@ -3,11 +3,9 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
-import 'license_generator_service.dart';
 import 'registry_service.dart';
 
 class BackupService {
-  final LicenseGeneratorService _generator = LicenseGeneratorService();
   final RegistryService _registry = RegistryService();
   final RegistryService _raqeebRegistry = RegistryService(namespace: 'raqeeb');
 
@@ -17,12 +15,9 @@ class BackupService {
     }
     final payload = {
       'format': 'schoolapp-keygen-backup',
-      'version': 1,
+      'version': 2,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
-      'privateSeed': await _generator.exportPrivateSeedForBackup(),
-      'registry': await _registry.readAll(),
       'permanentRegistry': await _registry.readPermanentAll(),
-      'raqeebRegistry': await _raqeebRegistry.readAll(),
       'raqeebPermanentRegistry': await _raqeebRegistry.readPermanentAll(),
     };
     final salt = _randomBytes(16);
@@ -65,37 +60,23 @@ class BackupService {
       secretKey: key,
     );
     final payload = jsonDecode(utf8.decode(clearBytes));
-    if (payload is! Map || payload['format'] != 'schoolapp-keygen-backup' ||
-        payload['version'] != 1 || payload['privateSeed'] is! String ||
-        payload['registry'] is! List ||
-        (payload['permanentRegistry'] != null && payload['permanentRegistry'] is! List) ||
-        (payload['raqeebRegistry'] != null && payload['raqeebRegistry'] is! List) ||
-        (payload['raqeebPermanentRegistry'] != null && payload['raqeebPermanentRegistry'] is! List)) {
-      throw const FormatException('محتويات النسخة الاحتياطية غير مكتملة.');
+    if (payload is! Map ||
+        payload['format'] != 'schoolapp-keygen-backup' ||
+        (payload['version'] != 1 && payload['version'] != 2) ||
+        (payload['permanentRegistry'] != null &&
+            payload['permanentRegistry'] is! List) ||
+        (payload['raqeebPermanentRegistry'] != null &&
+            payload['raqeebPermanentRegistry'] is! List)) {
+      throw const FormatException('محتويات النسخة الاحتياطية غير مكتملة أو غير صالحة.');
     }
 
-    final records = (payload['registry'] as List)
-        .map((item) => Map<String, dynamic>.from(item as Map))
-        .toList();
-    // نتحقق من سجل الأجهزة أولاً، ثم نعيد مفتاح التوقيع.
-    final permanentRecords = payload['permanentRegistry'] == null
-        ? <Map<String, dynamic>>[]
-        : (payload['permanentRegistry'] as List)
-            .map((item) => Map<String, dynamic>.from(item as Map))
-            .toList();
-    // استعادة المفتاح والتحقق منه تسبق أي تعديل في سجلات الأجهزة؛
-    // النسخة ذات المفتاح غير المطابق لا تغيّر بيانات المولّد.
-    await _generator.restorePrivateSeed(payload['privateSeed'] as String);
-    await _registry.replaceAll(records);
-    // النسخ القديمة لا تحتوي سجل المفاتيح الدائمة؛ لا تمسح سجل الجهاز الحالي عند استعادتها.
+    // النسخ القديمة مدعومة: نستعيد سجلات المفاتيح الدائمة فقط ونتجاهل
+    // أي بيانات قديمة أخرى لم تعد جزءاً من هذا المولّد.
     if (payload['permanentRegistry'] is List) {
-      await _registry.replacePermanentAll(permanentRecords);
-    }
-    if (payload['raqeebRegistry'] is List) {
-      final raqeebTrials = (payload['raqeebRegistry'] as List)
+      final permanentRecords = (payload['permanentRegistry'] as List)
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
-      await _raqeebRegistry.replaceAll(raqeebTrials);
+      await _registry.replacePermanentAll(permanentRecords);
     }
     if (payload['raqeebPermanentRegistry'] is List) {
       final raqeebPermanent = (payload['raqeebPermanentRegistry'] as List)
