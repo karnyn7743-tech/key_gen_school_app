@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'license_history_section.dart';
-import 'raqeeb_generator_page.dart';
 import 'services/backup_service.dart';
 import 'services/license_generator_service.dart';
 import 'services/registry_service.dart';
@@ -25,7 +24,7 @@ class KeyGeneratorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'مولّد مفاتيح التفعيل',
+      title: 'مولّد مفاتيح كنترول الأتمتة',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF173B70)),
@@ -41,100 +40,11 @@ class KeyGeneratorApp extends StatelessWidget {
           fillColor: Colors.white,
         ),
       ),
-      home: const ProductSelectionPage(),
+      home: const GeneratorHomePage(),
     );
   }
 }
 
-
-class ProductSelectionPage extends StatelessWidget {
-  const ProductSelectionPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مولّد مفاتيح التفعيل')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(20),
-              children: [
-                const Icon(Icons.verified_user, size: 58, color: Color(0xFF173B70)),
-                const SizedBox(height: 12),
-                const Text(
-                  'اختر التطبيق المراد إصدار مفاتيح التفعيل له',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Icon(Icons.fact_check_outlined, size: 34, color: Color(0xFF173B70)),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'إصدار مفاتيح تفعيل لكنترول الأتمتة',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const GeneratorHomePage()),
-                          ),
-                          icon: const Icon(Icons.key),
-                          label: const Text('فتح شاشة كنترول الأتمتة'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Icon(Icons.shield_outlined, size: 34, color: Color(0xFF0F766E)),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'إصدار مفاتيح تفعيل تطبيق رقيب',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.tonalIcon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const RaqeebGeneratorPage()),
-                          ),
-                          icon: const Icon(Icons.key),
-                          label: const Text('فتح شاشة رقيب'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'لكل من كنترول الأتمتة ورقيب سجل مفاتيح مستقل، مع الاحتفاظ ببيانات كل تطبيق في النسخة الاحتياطية المشفّرة.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.blueGrey),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class GeneratorHomePage extends StatefulWidget {
   const GeneratorHomePage({super.key});
@@ -152,36 +62,13 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
 
   String? _generatedKey;
   String? _error;
-  String? _publicKey;
-  int _registeredDevices = 0;
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshStatus();
-  }
 
   @override
   void dispose() {
     _deviceController.dispose();
     _backupPasswordController.dispose();
     super.dispose();
-  }
-
-  Future<void> _refreshStatus() async {
-    try {
-      final count = await _registry.count();
-      final publicKey = await _generator.getPublicKey();
-      if (!mounted) return;
-      setState(() {
-        _registeredDevices = count;
-        _publicKey = publicKey;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = 'تعذر تهيئة مفاتيح التوقيع: $e');
-    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -197,7 +84,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        await _refreshStatus();
       }
     }
   }
@@ -211,13 +97,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
           code: code,
           createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         );
-        setState(() => _generatedKey = code);
-      });
-
-  Future<void> _makeTrial() => _run(() async {
-        final id = _deviceController.text.trim();
-        if (id.isEmpty) throw Exception('أدخل معرّف الجهاز أولاً.');
-        final code = await _generator.generateTrialCode(id, days: 10);
         setState(() => _generatedKey = code);
       });
 
@@ -269,16 +148,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مولّد مفاتيح التفعيل'),
-        actions: [
-          IconButton(
-            tooltip: 'تحديث البيانات',
-            onPressed: _busy ? null : _refreshStatus,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('مولّد مفاتيح التفعيل الدائمة')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -302,10 +172,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'الأجهزة المسجّلة للتجربة: $_registeredDevices',
-                      style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w600),
-                    ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _deviceController,
@@ -322,12 +188,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                       onPressed: _busy ? null : _makePermanent,
                       icon: const Icon(Icons.workspace_premium),
                       label: const Text('توليد مفتاح دائم STUG'),
-                    ),
-                    const SizedBox(height: 8),
-                    FilledButton.tonalIcon(
-                      onPressed: _busy ? null : _makeTrial,
-                      icon: const Icon(Icons.timer_outlined),
-                      label: const Text('إصدار تجربة جديدة لمدة 10 أيام'),
                     ),
                     if (_generatedKey != null) ...[
                       const SizedBox(height: 16),
@@ -371,38 +231,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
               ),
             ),
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'مفتاح التحقق العام',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'هذا المفتاح يُنقل إلى تطبيق atmath_exams للتحقق من التراخيص التجريبية. لا تشارك المفتاح الخاص مطلقاً.',
-                      style: TextStyle(color: Colors.blueGrey, fontSize: 12),
-                    ),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      _publicKey ?? 'جارٍ إنشاء زوج مفاتيح التوقيع...',
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _publicKey == null ? null : () => _copy(_publicKey!, 'مفتاح التحقق العام'),
-                      icon: const Icon(Icons.copy),
-                      label: const Text('نسخ المفتاح العام'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             LicenseHistorySection(key: ValueKey(_generatedKey)),
             const SizedBox(height: 12),
             Card(
@@ -417,7 +245,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'النسخة مشفّرة وتتضمن سجل الأجهزة ومفتاح التوقيع الخاص. احتفظ بها في مكان آمن، ولا تفقد كلمة المرور.',
+                      'النسخة مشفّرة وتتضمن سجل مفاتيح كنترول الأتمتة الدائمة فقط. احتفظ بها في مكان آمن، ولا تفقد كلمة المرور.',
                       style: TextStyle(color: Colors.blueGrey, fontSize: 12),
                     ),
                     const SizedBox(height: 10),
@@ -461,7 +289,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'تنبيه: منع التجربة الثانية يعتمد على بقاء سجل المولّد واستعادته عند تغيير الهاتف أو إعادة تثبيت المولّد. لا يوجد خادم مركزي في هذا النظام.',
+              'هذا المولّد مخصص حصرياً لإصدار مفاتيح التفعيل الدائمة لتطبيق كنترول الأتمتة.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: Colors.blueGrey),
             ),
