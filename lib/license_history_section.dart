@@ -23,9 +23,8 @@ class LicenseHistorySection extends StatefulWidget {
 class _LicenseHistorySectionState extends State<LicenseHistorySection> {
   late final RegistryService _registry = widget.registry ?? RegistryService();
   late final LicenseGeneratorService _generator =
-      widget.generator ?? LicenseGeneratorService(registry: _registry);
+      widget.generator ?? LicenseGeneratorService();
   final _legacyDeviceController = TextEditingController();
-  List<Map<String, dynamic>> _trials = [];
   List<Map<String, dynamic>> _permanent = [];
   bool _loading = true;
   String? _error;
@@ -48,11 +47,9 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
       _error = null;
     });
     try {
-      final trials = await _registry.readAll();
       final permanent = await _registry.readPermanentAll();
       if (!mounted) return;
       setState(() {
-        _trials = trials.reversed.toList();
         _permanent = permanent.reversed.toList();
         _loading = false;
       });
@@ -74,28 +71,18 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
   }
 
   Future<void> _copyAll() async {
-    try {
-      final keys = <String>[];
-      for (final record in _trials) {
-        keys.add(await _generator.recreateTrialCode(record));
-      }
-      for (final record in _permanent) {
-        final code = record['code'];
-        if (code is String && code.isNotEmpty) keys.add(code);
-      }
-      if (keys.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لا توجد مفاتيح محفوظة لنسخها')),
-        );
-        return;
-      }
-      await _copy(keys.join('\n'));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تجهيز المفاتيح: $e')),
-      );
+    final keys = <String>[];
+    for (final record in _permanent) {
+      final code = record['code'];
+      if (code is String && code.isNotEmpty) keys.add(code);
     }
+    if (keys.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا توجد مفاتيح محفوظة لنسخها')),
+      );
+      return;
+    }
+    await _copy(keys.join('\n'));
   }
 
   Future<void> _restorePermanentFromDeviceId() async {
@@ -119,12 +106,6 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
     }
   }
 
-  String _date(dynamic seconds) {
-    if (seconds is! int) return 'غير محدد';
-    final d = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
-    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -136,7 +117,7 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
             Row(
               children: [
                 const Expanded(
-                  child: Text('سجل مفاتيح التفعيل السابقة',
+                  child: Text('سجل مفاتيح التفعيل الدائمة السابقة',
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 ),
                 IconButton(
@@ -147,14 +128,14 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
               ],
             ),
             const Text(
-              'يمكنك استعادة مفاتيح التجربة التي صدرت سابقاً ونسخها، كما تُحفظ المفاتيح الدائمة الجديدة تلقائياً.',
+              'تُحفظ المفاتيح الدائمة الجديدة تلقائياً، ويمكنك إعادة توليد مفتاح دائم قديم من معرّف الجهاز.',
               style: TextStyle(color: Colors.blueGrey, fontSize: 12),
             ),
             const SizedBox(height: 10),
             if (_loading) const Center(child: CircularProgressIndicator()),
             if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
             if (!_loading && _error == null) ...[
-              Text('مفاتيح التجربة: ${_trials.length}  |  المفاتيح الدائمة: ${_permanent.length}',
+              Text('المفاتيح الدائمة: ${_permanent.length}',
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               const Text('استعادة مفتاح دائم قديم من معرّف الجهاز',
@@ -176,31 +157,8 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
                 label: const Text('إعادة توليد المفتاح الدائم ونسخه'),
               ),
               const Divider(height: 20),
-              if (_trials.isEmpty && _permanent.isEmpty)
-                const Text('لا توجد مفاتيح مسجلة حتى الآن.'),
-              ..._trials.map((record) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.timer_outlined),
-                    title: Text('تجريبي — ${record['deviceId'] ?? ''}',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(fontSize: 13)),
-                    subtitle: Text('تاريخ الإصدار: ${_date(record['issuedAt'])}  |  الانتهاء: ${_date(record['expiresAt'])}'),
-                    trailing: IconButton(
-                      tooltip: 'إعادة تكوين ونسخ المفتاح',
-                      icon: const Icon(Icons.copy),
-                      onPressed: () async {
-                        try {
-                          await _copy(await _generator.recreateTrialCode(record));
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('تعذر استعادة المفتاح: $e')),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  )),
+              if (_permanent.isEmpty)
+                const Text('لا توجد مفاتيح دائمة مسجلة حتى الآن.'),
               ..._permanent.map((record) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.workspace_premium),
@@ -217,9 +175,9 @@ class _LicenseHistorySectionState extends State<LicenseHistorySection> {
                   )),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: _trials.isEmpty && _permanent.isEmpty ? null : _copyAll,
+                onPressed: _permanent.isEmpty ? null : _copyAll,
                 icon: const Icon(Icons.copy_all),
-                label: const Text('نسخ جميع المفاتيح'),
+                label: const Text('نسخ جميع المفاتيح الدائمة'),
               ),
             ],
           ],
