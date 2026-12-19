@@ -3,11 +3,9 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class RegistryService {
-  RegistryService({String namespace = 'schoolapp'}) : _namespace = namespace;
+  const RegistryService();
 
-  final String _namespace;
-
-  String get _permanentStorageKey => '${_namespace}_permanent_registry_v1';
+  static const String _permanentStorageKey = 'schoolapp_permanent_registry_v1';
 
   Future<List<Map<String, dynamic>>> readPermanentAll() async {
     final prefs = await SharedPreferences.getInstance();
