@@ -152,36 +152,13 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
 
   String? _generatedKey;
   String? _error;
-  String? _publicKey;
-  int _registeredDevices = 0;
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshStatus();
-  }
 
   @override
   void dispose() {
     _deviceController.dispose();
     _backupPasswordController.dispose();
     super.dispose();
-  }
-
-  Future<void> _refreshStatus() async {
-    try {
-      final count = await _registry.count();
-      final publicKey = await _generator.getPublicKey();
-      if (!mounted) return;
-      setState(() {
-        _registeredDevices = count;
-        _publicKey = publicKey;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = 'تعذر تهيئة مفاتيح التوقيع: $e');
-    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -197,7 +174,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        await _refreshStatus();
       }
     }
   }
@@ -211,13 +187,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
           code: code,
           createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         );
-        setState(() => _generatedKey = code);
-      });
-
-  Future<void> _makeTrial() => _run(() async {
-        final id = _deviceController.text.trim();
-        if (id.isEmpty) throw Exception('أدخل معرّف الجهاز أولاً.');
-        final code = await _generator.generateTrialCode(id, days: 10);
         setState(() => _generatedKey = code);
       });
 
@@ -269,16 +238,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مولّد مفاتيح التفعيل'),
-        actions: [
-          IconButton(
-            tooltip: 'تحديث البيانات',
-            onPressed: _busy ? null : _refreshStatus,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('مولّد مفاتيح التفعيل الدائمة')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -302,10 +262,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'الأجهزة المسجّلة للتجربة: $_registeredDevices',
-                      style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w600),
-                    ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _deviceController,
@@ -322,12 +278,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                       onPressed: _busy ? null : _makePermanent,
                       icon: const Icon(Icons.workspace_premium),
                       label: const Text('توليد مفتاح دائم STUG'),
-                    ),
-                    const SizedBox(height: 8),
-                    FilledButton.tonalIcon(
-                      onPressed: _busy ? null : _makeTrial,
-                      icon: const Icon(Icons.timer_outlined),
-                      label: const Text('إصدار تجربة جديدة لمدة 10 أيام'),
                     ),
                     if (_generatedKey != null) ...[
                       const SizedBox(height: 16),
@@ -371,38 +321,6 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
               ),
             ),
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'مفتاح التحقق العام',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'هذا المفتاح يُنقل إلى تطبيق atmath_exams للتحقق من التراخيص التجريبية. لا تشارك المفتاح الخاص مطلقاً.',
-                      style: TextStyle(color: Colors.blueGrey, fontSize: 12),
-                    ),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      _publicKey ?? 'جارٍ إنشاء زوج مفاتيح التوقيع...',
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _publicKey == null ? null : () => _copy(_publicKey!, 'مفتاح التحقق العام'),
-                      icon: const Icon(Icons.copy),
-                      label: const Text('نسخ المفتاح العام'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             LicenseHistorySection(key: ValueKey(_generatedKey)),
             const SizedBox(height: 12),
             Card(
@@ -417,7 +335,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'النسخة مشفّرة وتتضمن سجل الأجهزة ومفتاح التوقيع الخاص. احتفظ بها في مكان آمن، ولا تفقد كلمة المرور.',
+                      'النسخة مشفّرة وتتضمن سجلات المفاتيح الدائمة للتطبيقين فقط. احتفظ بها في مكان آمن، ولا تفقد كلمة المرور.',
                       style: TextStyle(color: Colors.blueGrey, fontSize: 12),
                     ),
                     const SizedBox(height: 10),
@@ -461,7 +379,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'تنبيه: منع التجربة الثانية يعتمد على بقاء سجل المولّد واستعادته عند تغيير الهاتف أو إعادة تثبيت المولّد. لا يوجد خادم مركزي في هذا النظام.',
+              'هذا المولّد مخصص لإصدار المفاتيح الدائمة فقط؛ إصدار مفاتيح التجربة يتم عبر أداة مستقلة.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: Colors.blueGrey),
             ),
