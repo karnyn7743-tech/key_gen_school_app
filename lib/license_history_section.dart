@@ -7,13 +7,10 @@ import 'services/registry_service.dart';
 class LicenseHistorySection extends StatefulWidget {
   final RegistryService? registry;
   final LicenseGeneratorService? generator;
-  final String title;
-
   const LicenseHistorySection({
     super.key,
     this.registry,
     this.generator,
-    this.title = 'سجل مفاتيح التفعيل السابقة',
   });
 
   @override
