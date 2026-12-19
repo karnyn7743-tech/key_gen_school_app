@@ -7,7 +7,6 @@ import 'registry_service.dart';
 
 class BackupService {
   final RegistryService _registry = RegistryService();
-  final RegistryService _raqeebRegistry = RegistryService(namespace: 'raqeeb');
 
   Future<String> createEncryptedBackup(String password) async {
     if (password.length < 8) {
@@ -15,10 +14,9 @@ class BackupService {
     }
     final payload = {
       'format': 'schoolapp-keygen-backup',
-      'version': 2,
+      'version': 3,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
       'permanentRegistry': await _registry.readPermanentAll(),
-      'raqeebPermanentRegistry': await _raqeebRegistry.readPermanentAll(),
     };
     final salt = _randomBytes(16);
     final nonce = _randomBytes(12);
@@ -45,7 +43,8 @@ class BackupService {
     String password,
   ) async {
     final outer = jsonDecode(backupText);
-    if (outer is! Map || outer['format'] != 'schoolapp-keygen-encrypted' ||
+    if (outer is! Map ||
+        outer['format'] != 'schoolapp-keygen-encrypted' ||
         outer['version'] != 1) {
       throw const FormatException('ملف النسخة الاحتياطية غير معروف أو غير مدعوم.');
     }
@@ -62,28 +61,22 @@ class BackupService {
     final payload = jsonDecode(utf8.decode(clearBytes));
     if (payload is! Map ||
         payload['format'] != 'schoolapp-keygen-backup' ||
-        (payload['version'] != 1 && payload['version'] != 2) ||
-        (payload['permanentRegistry'] != null &&
-            payload['permanentRegistry'] is! List) ||
-        (payload['raqeebPermanentRegistry'] != null &&
-            payload['raqeebPermanentRegistry'] is! List)) {
+        ![1, 2, 3].contains(payload['version']) ||
+        payload['permanentRegistry'] is! List) {
       throw const FormatException('محتويات النسخة الاحتياطية غير مكتملة أو غير صالحة.');
     }
 
-    // النسخ القديمة مدعومة: نستعيد سجلات المفاتيح الدائمة فقط ونتجاهل
-    // أي بيانات قديمة أخرى لم تعد جزءاً من هذا المولّد.
-    if (payload['permanentRegistry'] is List) {
-      final permanentRecords = (payload['permanentRegistry'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      await _registry.replacePermanentAll(permanentRecords);
-    }
-    if (payload['raqeebPermanentRegistry'] is List) {
-      final raqeebPermanent = (payload['raqeebPermanentRegistry'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
-      await _raqeebRegistry.replacePermanentAll(raqeebPermanent);
-    }
+    // تُستعاد بيانات كنترول الأتمتة الدائمة وحدها من النسخ القديمة أو الجديدة.
+    // نتحقق من جميع السجلات قبل الكتابة حتى لا تتغير البيانات عند وجود عنصر تالف.
+    final permanentRecords = (payload['permanentRegistry'] as List)
+        .map((item) {
+          if (item is! Map) {
+            throw const FormatException('سجل المفاتيح الدائمة في النسخة الاحتياطية غير صالح.');
+          }
+          return Map<String, dynamic>.from(item);
+        })
+        .toList();
+    await _registry.replacePermanentAll(permanentRecords);
   }
 
   Future<SecretKey> _deriveKey(String password, List<int> salt) {
