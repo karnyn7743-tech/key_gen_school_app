@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'license_history_section.dart';
-import 'raqeeb_generator_page.dart';
 import 'services/backup_service.dart';
 import 'services/license_generator_service.dart';
 import 'services/registry_service.dart';
@@ -25,7 +24,7 @@ class KeyGeneratorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'مولّد مفاتيح التفعيل',
+      title: 'مولّد مفاتيح كنترول الأتمتة',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF173B70)),
@@ -41,100 +40,11 @@ class KeyGeneratorApp extends StatelessWidget {
           fillColor: Colors.white,
         ),
       ),
-      home: const ProductSelectionPage(),
+      home: const GeneratorHomePage(),
     );
   }
 }
 
-
-class ProductSelectionPage extends StatelessWidget {
-  const ProductSelectionPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مولّد مفاتيح التفعيل')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(20),
-              children: [
-                const Icon(Icons.verified_user, size: 58, color: Color(0xFF173B70)),
-                const SizedBox(height: 12),
-                const Text(
-                  'اختر التطبيق المراد إصدار مفاتيح التفعيل له',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Icon(Icons.fact_check_outlined, size: 34, color: Color(0xFF173B70)),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'إصدار مفاتيح تفعيل لكنترول الأتمتة',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const GeneratorHomePage()),
-                          ),
-                          icon: const Icon(Icons.key),
-                          label: const Text('فتح شاشة كنترول الأتمتة'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Icon(Icons.shield_outlined, size: 34, color: Color(0xFF0F766E)),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'إصدار مفاتيح تفعيل تطبيق رقيب',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.tonalIcon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const RaqeebGeneratorPage()),
-                          ),
-                          icon: const Icon(Icons.key),
-                          label: const Text('فتح شاشة رقيب'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'لكل من كنترول الأتمتة ورقيب سجل مفاتيح مستقل، مع الاحتفاظ ببيانات كل تطبيق في النسخة الاحتياطية المشفّرة.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.blueGrey),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class GeneratorHomePage extends StatefulWidget {
   const GeneratorHomePage({super.key});
@@ -335,7 +245,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'النسخة مشفّرة وتتضمن سجلات المفاتيح الدائمة للتطبيقين فقط. احتفظ بها في مكان آمن، ولا تفقد كلمة المرور.',
+                      'النسخة مشفّرة وتتضمن سجل مفاتيح كنترول الأتمتة الدائمة فقط. احتفظ بها في مكان آمن، ولا تفقد كلمة المرور.',
                       style: TextStyle(color: Colors.blueGrey, fontSize: 12),
                     ),
                     const SizedBox(height: 10),
@@ -379,7 +289,7 @@ class _GeneratorHomePageState extends State<GeneratorHomePage> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'هذا المولّد مخصص لإصدار المفاتيح الدائمة فقط؛ إصدار مفاتيح التجربة يتم عبر أداة مستقلة.',
+              'هذا المولّد مخصص حصرياً لإصدار مفاتيح التفعيل الدائمة لتطبيق كنترول الأتمتة.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: Colors.blueGrey),
             ),
